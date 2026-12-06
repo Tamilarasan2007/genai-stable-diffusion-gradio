@@ -4,17 +4,175 @@
 To design and deploy a prototype application for image generation utilizing the Stable Diffusion model, integrated with the Gradio UI framework for interactive user engagement and evaluation.
 
 ### PROBLEM STATEMENT:
+Traditional image creation requires manual drawing, designing, or editing skills, which can be time-consuming. The objective of this project is to develop a simple AI-based application that can generate images automatically from text descriptions. Stable Diffusion is used for image generation, while Gradio provides an interactive user interface where users can enter prompts and view the generated images.
 
 ### DESIGN STEPS:
 
 #### STEP 1:
+Import the required Python libraries and load the Hugging Face API key from the environment variables. Configure the Stable Diffusion API endpoint for sending text prompts and receiving generated images.
 
 #### STEP 2:
+Create a helper function that sends the user's text prompt to the Stable Diffusion model through the Hugging Face API. Convert the returned Base64 image data into a PIL image so that it can be displayed in Python.
 
 #### STEP 3:
+Develop a Gradio interface containing a text box for entering the image prompt and an image output component. Connect the generate() function to the interface so that the generated image is displayed automatically when the user submits a prompt. The uploaded code follows this same prompt → API → image → Gradio workflow
 
 ### PROGRAM:
+```python
+# Name : Tamilarasan R
+# Register No : 212225040459
 
+import os
+import io
+import IPython.display
+from PIL import Image
+import base64 
+from dotenv import load_dotenv, find_dotenv
+_ = load_dotenv(find_dotenv()) # read local .env file
+hf_api_key = os.environ['HF_API_KEY']
+
+# Helper function
+import requests, json
+
+#Text-to-image endpoint
+def get_completion(inputs, parameters=None, ENDPOINT_URL=os.environ['HF_API_TTI_BASE']):
+    headers = {
+      "Authorization": f"Bearer {hf_api_key}",
+      "Content-Type": "application/json"
+    }   
+    data = { "inputs": inputs }
+    if parameters is not None:
+        data.update({"parameters": parameters})
+    response = requests.request("POST",
+                                ENDPOINT_URL,
+                                headers=headers,
+                                data=json.dumps(data))
+    return json.loads(response.content.decode("utf-8"))
+prompt = "a dog in a park"
+
+result = get_completion(prompt)
+IPython.display.HTML(f'<img src="data:image/png;base64,{result}" />')
+
+import gradio as gr 
+
+#A helper function to convert the PIL image to base64
+#so you can send it to the API
+def base64_to_pil(img_base64):
+    base64_decoded = base64.b64decode(img_base64)
+    byte_stream = io.BytesIO(base64_decoded)
+    pil_image = Image.open(byte_stream)
+    return pil_image
+
+def generate(prompt):
+    output = get_completion(prompt)
+    result_image = base64_to_pil(output)
+    return result_image
+
+gr.close_all()
+demo = gr.Interface(fn=generate,
+                    inputs=[gr.Textbox(label="Your prompt")],
+                    outputs=[gr.Image(label="Result")],
+                    title="Image Generation with Stable Diffusion",
+                    description="Generate any image with Stable Diffusion",
+                    allow_flagging="never",
+                    examples=["the spirit of a tamagotchi wandering in the city of Vienna","a mecha robot in a favela"])
+
+demo.launch(share=True, server_port=int(os.environ['PORT1']))
+
+import gradio as gr 
+
+#A helper function to convert the PIL image to base64 
+# so you can send it to the API
+def base64_to_pil(img_base64):
+    base64_decoded = base64.b64decode(img_base64)
+    byte_stream = io.BytesIO(base64_decoded)
+    pil_image = Image.open(byte_stream)
+    return pil_image
+
+def generate(prompt, negative_prompt, steps, guidance, width, height):
+    params = {
+        "negative_prompt": negative_prompt,
+        "num_inference_steps": steps,
+        "guidance_scale": guidance,
+        "width": width,
+        "height": height
+    }
+    
+    output = get_completion(prompt, params)
+    pil_image = base64_to_pil(output)
+    return pil_image
+gr.close_all()
+demo = gr.Interface(fn=generate,
+                    inputs=[
+                        gr.Textbox(label="Your prompt"),
+                        gr.Textbox(label="Negative prompt"),
+                        gr.Slider(label="Inference Steps", minimum=1, maximum=100, value=25,
+                                 info="In how many steps will the denoiser denoise the image?"),
+                        gr.Slider(label="Guidance Scale", minimum=1, maximum=20, value=7, 
+                                  info="Controls how much the text prompt influences the result"),
+                        gr.Slider(label="Width", minimum=64, maximum=512, step=64, value=512),
+                        gr.Slider(label="Height", minimum=64, maximum=512, step=64, value=512),
+                    ],
+                    outputs=[gr.Image(label="Result")],
+                    title="Image Generation with Stable Diffusion",
+                    description="Generate any image with Stable Diffusion",
+                    allow_flagging="never"
+                    )
+
+demo.launch(share=True, server_port=int(os.environ['PORT2']))
+demo.close()
+with gr.Blocks() as demo:
+    gr.Markdown("# Image Generation with Stable Diffusion")
+    prompt = gr.Textbox(label="Your prompt")
+    with gr.Row():
+        with gr.Column():
+            negative_prompt = gr.Textbox(label="Negative prompt")
+            steps = gr.Slider(label="Inference Steps", minimum=1, maximum=100, value=25,
+                      info="In many steps will the denoiser denoise the image?")
+            guidance = gr.Slider(label="Guidance Scale", minimum=1, maximum=20, value=7,
+                      info="Controls how much the text prompt influences the result")
+            width = gr.Slider(label="Width", minimum=64, maximum=512, step=64, value=512)
+            height = gr.Slider(label="Height", minimum=64, maximum=512, step=64, value=512)
+            btn = gr.Button("Submit")
+        with gr.Column():
+            output = gr.Image(label="Result")
+
+    btn.click(fn=generate, inputs=[prompt,negative_prompt,steps,guidance,width,height], outputs=[output])
+gr.close_all()
+demo.launch(share=True, server_port=int(os.environ['PORT3']))
+demo.close()
+with gr.Blocks() as demo:
+    gr.Markdown("# Image Generation with Stable Diffusion")
+    with gr.Row():
+        with gr.Column(scale=4):
+            prompt = gr.Textbox(label="Your prompt") #Give prompt some real estate
+        with gr.Column(scale=1, min_width=50):
+            btn = gr.Button("Submit") #Submit button side by side!
+    with gr.Accordion("Advanced options", open=False): #Let's hide the advanced options!
+            negative_prompt = gr.Textbox(label="Negative prompt")
+            with gr.Row():
+                with gr.Column():
+                    steps = gr.Slider(label="Inference Steps", minimum=1, maximum=100, value=25,
+                      info="In many steps will the denoiser denoise the image?")
+                    guidance = gr.Slider(label="Guidance Scale", minimum=1, maximum=20, value=7,
+                      info="Controls how much the text prompt influences the result")
+                with gr.Column():
+                    width = gr.Slider(label="Width", minimum=64, maximum=512, step=64, value=512)
+                    height = gr.Slider(label="Height", minimum=64, maximum=512, step=64, value=512)
+    output = gr.Image(label="Result") #Move the output up too
+            
+    btn.click(fn=generate, inputs=[prompt,negative_prompt,steps,guidance,width,height], outputs=[output])
+
+gr.close_all()
+demo.launch(share=True, server_port=int(os.environ['PORT4']))
+gr.close_all()
+```
 ### OUTPUT:
+<img width="1214" height="656" alt="image" src="https://github.com/user-attachments/assets/bad48780-129c-4058-8bef-8d5a6c3dc717" />
+<img width="1260" height="703" alt="image" src="https://github.com/user-attachments/assets/7f6bc691-212e-4a4c-ab46-a41bada976b1" />
+<img width="1229" height="661" alt="image" src="https://github.com/user-attachments/assets/913e3518-5fbe-4d0a-bc58-3014ec206b69" />
+<img width="1226" height="660" alt="image" src="https://github.com/user-attachments/assets/89121233-04a7-4cab-9593-c814fc4deac2" />
+
 
 ### RESULT:
+Thus, a prototype application for AI-based text-to-image generation using the Stable Diffusion model and Gradio framework was successfully designed and implemented. The application accepts natural-language prompts from the user and generates the corresponding images interactively.
